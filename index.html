@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>伊朗「真實承諾4」行動 攻擊地圖</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; width: 100%; overflow: hidden; }
+body {
+  font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  background: #FAFAFA;
+  color: #333;
+}
+
+/* ===== HEADER ===== */
+#header {
+  background: #FFFFFF;
+  padding: 10px 24px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#header-left { flex: 1; min-width: 300px; }
+#header h1 {
+  font-size: 22px;
+  font-weight: 900;
+  color: #1A237E;
+  letter-spacing: 1px;
+  line-height: 1.3;
+}
+#header .subtitle {
+  font-size: 13px;
+  color: #546E7A;
+  margin-top: 2px;
+  font-weight: 400;
+}
+#header-right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.header-btn {
+  background: #E8EAF6;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1A237E;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.header-btn:hover { background: #C5CAE9; }
+
+/* ===== STATS BAR ===== */
+#stats-bar {
+  background: linear-gradient(135deg, #1A237E 0%, #283593 100%);
+  color: #fff;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  flex-wrap: wrap;
+  z-index: 999;
+  position: relative;
+}
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,255,255,0.13);
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.stat-number {
+  font-size: 18px;
+  font-weight: 900;
+  color: #FFEB3B;
+}
+.stat-label { font-size: 12px; opacity: 0.9; }
+
+/* ===== MAP ===== */
+#map {
+  width: 100%;
+  flex: 1;
+  position: relative;
+}
+#map-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ===== PULSE ANIMATION ===== */
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.5; }
+  50% { transform: scale(1.5); opacity: 0.15; }
+  100% { transform: scale(1); opacity: 0.5; }
+}
+@keyframes pulse-dot {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+.attack-marker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.attack-marker .ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  animation: pulse-ring 2.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.attack-marker .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  z-index: 2;
+  animation: pulse-dot 2.5s ease-in-out infinite;
+  cursor: pointer;
+}
+.attack-marker .icon-overlay {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.attack-marker .icon-overlay svg {
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+}
+
+/* ===== COUNTRY LABELS ===== */
+.country-label {
+  font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: #37474F;
+  text-shadow: 1px 1px 3px #fff, -1px -1px 3px #fff, 0 0 8px #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  letter-spacing: 1px;
+}
+.country-label-iran {
+  font-size: 16px;
+  font-weight: 900;
+  color: #B71C1C;
+  text-shadow: 1px 1px 4px #fff, -1px -1px 4px #fff, 0 0 12px #fff;
+}
+
+/* ===== POPUP ===== */
+.leaflet-popup-content-wrapper {
+  border-radius: 12px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18) !important;
+}
+.leaflet-popup-content {
+  margin: 0 !important;
+  width: 340px !important;
+  font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif !important;
+}
+.popup-card { width: 100%; }
+.popup-header {
+  padding: 14px 16px 10px;
+  color: #fff;
+  position: relative;
+}
+.popup-header .popup-country {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.9;
+  letter-spacing: 1px;
+}
+.popup-header .popup-location {
+  font-size: 17px;
+  font-weight: 700;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.popup-header .popup-date {
+  font-size: 12px;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+.popup-header .popup-confidence {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 10px;
+  background: rgba(255,255,255,0.25);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.popup-body { padding: 12px 16px 14px; }
+.popup-section {
+  margin-bottom: 10px;
+}
+.popup-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1A237E;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.popup-section-text {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #455A64;
+}
+.popup-damage {
+  background: #FFF3E0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #E65100;
+  font-weight: 500;
+  margin-bottom: 10px;
+  border-left: 3px solid #FF9800;
+}
+.weapon-bar-container {
+  margin-bottom: 10px;
+}
+.weapon-bar-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #37474F;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+}
+.weapon-bar-track {
+  height: 22px;
+  background: #ECEFF1;
+  border-radius: 11px;
+  overflow: hidden;
+  position: relative;
+}
+.weapon-bar-fill {
+  height: 100%;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  min-width: 30px;
+  transition: width 0.6s ease;
+}
+.popup-sources {
+  border-top: 1px solid #ECEFF1;
+  padding-top: 8px;
+}
+.popup-sources-title {
+  font-size: 11px;
+  color: #90A4AE;
+  margin-bottom: 4px;
+}
+.popup-sources a {
+  display: inline-block;
+  font-size: 11px;
+  color: #1565C0;
+  text-decoration: none;
+  margin-right: 6px;
+  margin-bottom: 2px;
+  background: #E3F2FD;
+  padding: 2px 8px;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+.popup-sources a:hover { background: #BBDEFB; }
+
+/* ===== LEGEND ===== */
+.legend-control {
+  background: rgba(255,255,255,0.96);
+  padding: 14px 16px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  max-width: 200px;
+}
+.legend-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1A237E;
+  margin-bottom: 8px;
+  text-align: center;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #37474F;
+}
+.legend-circle {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  flex-shrink: 0;
+}
+.legend-size-section {
+  border-top: 1px solid #E0E0E0;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.legend-size-title {
+  font-size: 11px;
+  color: #78909C;
+  margin-bottom: 6px;
+}
+.legend-size-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.legend-size-circle {
+  border-radius: 50%;
+  background: rgba(100,100,100,0.25);
+  border: 1.5px solid #999;
+  flex-shrink: 0;
+}
+
+/* ===== TIME SLIDER ===== */
+#time-slider-container {
+  background: #FFFFFF;
+  padding: 10px 24px 12px;
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+  position: relative;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#time-slider-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1A237E;
+  min-width: 170px;
+  text-align: center;
+}
+#time-slider {
+  flex: 1;
+  min-width: 200px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  background: #E0E0E0;
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+}
+#time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1A237E;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  cursor: grab;
+}
+#time-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1A237E;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  cursor: grab;
+}
+.slider-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #1A237E;
+  background: #fff;
+  color: #1A237E;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.slider-btn:hover { background: #E8EAF6; }
+.slider-btn.playing { background: #1A237E; color: #fff; }
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 10000;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+.modal-overlay.active { display: flex; }
+.modal-content {
+  background: #fff;
+  border-radius: 16px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 28px;
+  position: relative;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #ECEFF1;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+.modal-close:hover { background: #CFD8DC; }
+.modal-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1A237E;
+  margin-bottom: 16px;
+}
+.modal-text {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #455A64;
+}
+
+/* ===== EXPLANATION PANEL ===== */
+#explanation-panel {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 800;
+  width: 340px;
+}
+#explanation-card {
+  background: #FFFFFF;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.15);
+  overflow: hidden;
+  border: 2px solid #C5CAE9;
+}
+#explanation-header {
+  background: linear-gradient(135deg, #1A237E 0%, #283593 100%);
+  color: #FFFFFF;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+#explanation-header:hover { background: linear-gradient(135deg, #283593 0%, #3949AB 100%); }
+#explanation-title {
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.5px;
+}
+#explanation-arrow {
+  font-size: 14px;
+  transition: transform 0.3s;
+  opacity: 0.8;
+}
+#explanation-body {
+  max-height: 400px;
+  overflow-y: auto;
+  transition: max-height 0.4s ease, padding 0.3s ease, opacity 0.3s ease;
+  padding: 18px;
+  opacity: 1;
+}
+#explanation-body.collapsed {
+  max-height: 0;
+  padding: 0 18px;
+  opacity: 0;
+  overflow: hidden;
+}
+.explain-section {
+  margin-bottom: 14px;
+}
+.explain-section:last-child { margin-bottom: 0; }
+.explain-q {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1A237E;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.explain-a {
+  font-size: 14px;
+  line-height: 1.85;
+  color: #37474F;
+}
+.explain-tip {
+  margin-top: 14px;
+  background: #FFF8E1;
+  border-left: 4px solid #FFB300;
+  border-radius: 0 8px 8px 0;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #5D4037;
+  line-height: 1.7;
+}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #f1f1f1; }
+::-webkit-scrollbar-thumb { background: #bbb; border-radius: 3px; }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  #header h1 { font-size: 16px; }
+  #header .subtitle { font-size: 11px; }
+  .stat-item { padding: 4px 10px; font-size: 11px; }
+  .stat-number { font-size: 14px; }
+  .leaflet-popup-content { width: 280px !important; }
+  #explanation-panel { width: 280px; }
+  #time-slider-container { padding: 8px 12px; gap: 8px; }
+  #time-slider-label { font-size: 12px; min-width: 120px; }
+}
+@media (max-width: 480px) {
+  #header { padding: 8px 12px; }
+  #header h1 { font-size: 14px; }
+  #header .subtitle { font-size: 10px; }
+  #header-left { min-width: 200px; }
+  .stat-item { padding: 3px 8px; font-size: 10px; }
+  .stat-number { font-size: 12px; }
+  #stats-bar { gap: 4px; padding: 6px 8px; }
+  .leaflet-popup-content { width: 250px !important; }
+  #explanation-panel { width: 220px; }
+  #time-slider-container { padding: 6px 8px; gap: 6px; flex-wrap: wrap; }
+  #time-slider-label { font-size: 11px; min-width: 100px; }
+  .slider-btn { width: 30px; height: 30px; font-size: 14px; }
+  .legend-control { max-width: 160px; padding: 10px 12px; }
+}
+</style>
+</head>
+<body>
+
+<div id="map-container">
+  <!-- HEADER -->
+  <div id="header">
+    <div id="header-left">
+      <h1>伊朗「真實承諾4」行動 攻擊地圖</h1>
+      <div class="subtitle">2026年2月28日～3月3日｜美國和以色列攻擊伊朗後的報復行動</div>
+    </div>
+    <div id="header-right">
+      <button class="header-btn" onclick="openSourceModal()">&#x2139;&#xFE0F; 資料來源說明</button>
+    </div>
+  </div>
+
+  <!-- STATS BAR -->
+  <div id="stats-bar">
+    <div class="stat-item">
+      <span class="stat-label">攻擊國家</span>
+      <span class="stat-number" id="stat-countries">0</span>
+    </div>
+    <div class="stat-item">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0"><path d="M12 2L8 10H2L7 14.5L5 22L12 17.5L19 22L17 14.5L22 10H16L12 2Z" fill="#E53935" opacity="0.8"/></svg>
+      <span class="stat-label">飛彈總數</span>
+      <span class="stat-number" id="stat-missiles">0</span>
+    </div>
+    <div class="stat-item">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0"><path d="M4 12h16M12 4v16M8 8l8 8M16 8l-8 8" stroke="#FB8C00" stroke-width="2" opacity="0.8"/></svg>
+      <span class="stat-label">無人機總數</span>
+      <span class="stat-number" id="stat-drones">0</span>
+    </div>
+    <div class="stat-item">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0"><path d="M2 12h20M6 8h12v8H6z" stroke="#8E24AA" stroke-width="2" opacity="0.8"/></svg>
+      <span class="stat-label">巡弋飛彈</span>
+      <span class="stat-number" id="stat-cruise">0</span>
+    </div>
+    <div class="stat-item">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0"><path d="M4 18L2 20H22L20 18C18 18 17 17 16 17H8C7 17 6 18 4 18ZM20 15L22 13L12 4L2 13L4 15H20Z" stroke="#00897B" stroke-width="2" opacity="0.8"/></svg>
+      <span class="stat-label">海軍武器</span>
+      <span class="stat-number" id="stat-naval">0</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">總傷亡人數</span>
+      <span class="stat-number" id="stat-casualties">0</span>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="map"></div>
+
+  <!-- TIME SLIDER -->
+  <div id="time-slider-container">
+    <button class="slider-btn" id="play-btn" onclick="togglePlay()" title="播放">&#9654;</button>
+    <input type="range" id="time-slider" min="0" max="4" step="1" value="4">
+    <div id="time-slider-label">全部顯示</div>
+  </div>
+</div>
+
+<!-- SOURCE MODAL -->
+<div class="modal-overlay" id="source-modal">
+  <div class="modal-content">
+    <button class="modal-close" onclick="closeSourceModal()">&times;</button>
+    <div class="modal-title">&#x2139;&#xFE0F; 資料來源說明</div>
+    <div class="modal-text">
+      <p style="margin-bottom:12px;">這張地圖上的所有資料都來自可靠的新聞來源和公開報導。我們的目標是用簡單易懂的方式，幫助小朋友了解世界上正在發生的重要事件。</p>
+      <p style="margin-bottom:12px;"><strong>主要資料來源包括：</strong></p>
+      <ul style="padding-left:20px; margin-bottom:12px;">
+        <li>國際新聞媒體：半島電視台（Al Jazeera）、法國24台、歐洲新聞台</li>
+        <li>軍事分析：Critical Threats、FDD Long War Journal</li>
+        <li>地區媒體：以色列時報、海灣新聞、阿拉比亞</li>
+        <li>百科全書：維基百科相關條目</li>
+        <li>通訊社：新華社、美聯社、路透社</li>
+      </ul>
+      <p style="margin-bottom:12px;">每一個攻擊事件的資料來源都可以在點擊地圖標記後看到。我們盡力確保資料的準確性，但戰爭期間的資訊可能會隨時間更新。</p>
+      <p style="color:#90A4AE; font-size:12px;">最後更新：2026年3月3日</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const ATTACK_DATA = [
+  {
+    id: 'il-1', country: '以色列', location: '特拉維夫住宅區',
+    lat: 32.0853, lng: 34.7818, date: '2026-02-28',
+    weaponType: 'missile', weaponLabel: '彈道飛彈', weaponCount: 170,
+    description: '伊朗向以色列發射了大量彈道飛彈，其中一些飛彈穿過了以色列的「鐵穹」防禦系統，擊中了特拉維夫的住宅區。',
+    reason: '以色列是這次攻擊伊朗的主要參與國之一，因此伊朗直接對以色列進行報復攻擊。',
+    damage: '1人死亡，27人受傷', confidence: 'confirmed',
+    sources: [
+      { name: 'Times of Israel', url: 'https://www.timesofisrael.com/woman-killed-dozens-injured-as-iranian-missile-strikes-tel-aviv-residential-block/' },
+      { name: '新華社', url: 'https://english.news.cn/20260301/b88d02953688407e9a0f60f3a11a7246/c.html' },
+      { name: 'Critical Threats', url: 'https://www.criticalthreats.org/analysis/iran-update-evening-special-report-february-28-2026' }
+    ]
+  },
+  {
+    id: 'ae-1', country: '阿拉伯聯合大公國', location: '達夫拉空軍基地（美軍基地）',
+    lat: 24.2483, lng: 54.5476, date: '2026-02-28',
+    weaponType: 'missile', weaponLabel: '彈道飛彈', weaponCount: 137,
+    description: '伊朗向阿聯酋的美軍基地發射了大量彈道飛彈，美軍的「薩德」防禦系統成功攔截了部分飛彈。',
+    reason: '這裡有美國的重要軍事基地（達夫拉空軍基地），美國的戰鬥機就是從這裡起飛去攻擊伊朗的。',
+    damage: '3人死亡，58人受傷；機場和地標建築受損', confidence: 'confirmed',
+    sources: [
+      { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/2026_Iranian_strikes_on_the_United_Arab_Emirates' },
+      { name: 'The National News', url: 'https://www.thenationalnews.com/news/uae/2026/03/01/iran-missile-attacks-uae-deaths/' },
+      { name: 'Defence Blog', url: 'https://defence-blog.com/iran-fires-ballistic-missiles-at-u-s-air-base-in-uae/' }
+    ]
+  },
+  {
+    id: 'ae-2', country: '阿拉伯聯合大公國', location: '杜拜國際機場及棕櫚島',
+    lat: 25.2528, lng: 55.3644, date: '2026-02-28',
+    weaponType: 'drone', weaponLabel: '無人機', weaponCount: 209,
+    description: '伊朗派出大量「見證者」系列無人機攻擊杜拜地區，造成機場和著名地標受損。',
+    reason: '杜拜和阿布達比是阿聯酋最重要的城市，攻擊這些地方可以對阿聯酋造成最大的經濟壓力。',
+    damage: '杜拜機場受損、棕櫚島起火、帆船飯店受損', confidence: 'confirmed',
+    sources: [
+      { name: 'Euronews', url: 'https://www.euronews.com/2026/03/01/iranian-strikes-hit-dubai-and-abu-dhabi-damaging-airport-terminals-and-the-burj-al-arab' },
+      { name: 'Missile Defense Advocacy', url: 'https://www.missiledefenseadvocacy.org/missile-defense-news/iran-fires-ballistic-missiles-at-u-s-al-dhafra-air-base-in-uae-as-thaad-system-intercepts-incoming-threats/' }
+    ]
+  },
+  {
+    id: 'bh-1', country: '巴林', location: '美國第五艦隊總部',
+    lat: 26.2285, lng: 50.5860, date: '2026-02-28',
+    weaponType: 'missile', weaponLabel: '彈道飛彈與巡弋飛彈', weaponCount: 30,
+    description: '伊朗攻擊了位於巴林的美國海軍第五艦隊總部，這是美國在中東最重要的海軍基地之一。',
+    reason: '美國第五艦隊總部是美國海軍在波斯灣的指揮中心，攻擊它可以削弱美國的海上控制能力。',
+    damage: '海軍基地嚴重受損；附近住宅大樓也被波及', confidence: 'confirmed',
+    sources: [
+      { name: 'Stars and Stripes', url: 'https://www.stripes.com/theaters/middle_east/2026-02-28/strikes-on-bahrain-iran-israel-20902624.html' },
+      { name: 'Al Jazeera', url: 'https://www.aljazeera.com/video/newsfeed/2026/2/28/moment-of-iran-strike-on-us-military-base-in-bahrain' },
+      { name: 'Defense One', url: 'https://www.defenseone.com/threats/2026/03/it-sounded-relentless-american-bahrain-describes-days-drone-and-missile-attacks/411794/' }
+    ]
+  },
+  {
+    id: 'kw-1', country: '科威特', location: '阿里薩利姆空軍基地',
+    lat: 29.3467, lng: 47.5206, date: '2026-02-28',
+    weaponType: 'cruise', weaponLabel: '巡弋飛彈', weaponCount: 15,
+    description: '伊朗向科威特的軍事基地發射了巡弋飛彈，這個基地完全停止運作。',
+    reason: '阿里薩利姆空軍基地是美國和盟國在科威特的重要空軍基地，美軍飛機從這裡起飛進行軍事行動。',
+    damage: '基地完全停擺', confidence: 'confirmed',
+    sources: [
+      { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/2026_Iranian_strikes_on_Kuwait' },
+      { name: 'The National News', url: 'https://www.thenationalnews.com/news/gulf/2026/03/02/kuwait-majorly-affected-as-irans-retaliatory-strikes-against-gulf-continue/' }
+    ]
+  },
+  {
+    id: 'kw-2', country: '科威特', location: '阿里夫詹營地（美軍基地）',
+    lat: 28.9331, lng: 48.1039, date: '2026-03-01',
+    weaponType: 'drone', weaponLabel: '無人機', weaponCount: 12,
+    description: '伊朗的無人機攻擊了科威特的美軍基地，造成美國軍人傷亡。',
+    reason: '阿里夫詹營地是美軍在科威特最大的基地，是美軍後勤補給的重要樞紐。',
+    damage: '6名美軍陣亡，5人重傷', confidence: 'confirmed',
+    sources: [
+      { name: 'CBS News', url: 'https://www.cbs17.com/news/national-news/us-service-members-in-kuwait-were-killed-in-military-operation-against-iran/' },
+      { name: 'Al Jazeera', url: 'https://www.aljazeera.com/video/newsfeed/2026/3/1/iranian-drone-strikes-us-military-facility-in-kuwait' }
+    ]
+  },
+  {
+    id: 'qa-1', country: '卡達', location: '烏代德空軍基地（美軍中央司令部）',
+    lat: 25.1173, lng: 51.3150, date: '2026-02-28',
+    weaponType: 'missile', weaponLabel: '彈道飛彈', weaponCount: 65,
+    description: '伊朗向卡達的美軍中央司令部發射了65枚彈道飛彈和12架無人機。卡達軍隊成功攔截了大部分，但仍有少數命中。',
+    reason: '烏代德空軍基地是美軍在中東最大的空軍基地，也是美軍中央司令部的前進指揮所。',
+    damage: '16人受傷；雷達設施受損', confidence: 'confirmed',
+    sources: [
+      { name: 'Gulf News', url: 'https://gulfnews.com/world/gulf/qatar/qatar-intercepts-63-missiles-and-11-drones-in-large-scale-iranian-attack-reports-eight-injuries-1.500459262' },
+      { name: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2026/2/28/missile-debris-injures-eight-in-qatar-after-iran-launches-barrage' }
+    ]
+  },
+  {
+    id: 'qa-2', country: '卡達', location: '拉斯拉凡天然氣設施',
+    lat: 25.9000, lng: 51.5500, date: '2026-03-01',
+    weaponType: 'drone', weaponLabel: '無人機', weaponCount: 12,
+    description: '伊朗的無人機攻擊了卡達的天然氣生產設施，導致全球最大的天然氣出口國停止生產。',
+    reason: '卡達的天然氣設施是全球能源供應的重要一環，攻擊這裡可以影響全球能源市場，對支持美國的國家造成經濟壓力。',
+    damage: '天然氣生產完全停止；全球天然氣價格飆漲50%', confidence: 'confirmed',
+    sources: [
+      { name: 'CNBC', url: 'https://www.cnbc.com/2026/03/02/qatars-state-owned-energy-company-halts-lng-production-after-iran-drone-attacks.html' },
+      { name: 'France 24', url: 'https://www.france24.com/en/live-news/20260302-qatar-downs-iran-warplanes-halts-lng-production-as-gulf-crisis-deepens' }
+    ]
+  },
+  {
+    id: 'sa-1', country: '沙烏地阿拉伯', location: '利雅德（美國大使館）',
+    lat: 24.6773, lng: 46.6902, date: '2026-03-03',
+    weaponType: 'drone', weaponLabel: '無人機', weaponCount: 2,
+    description: '伊朗的無人機擊中了位於利雅德的美國大使館，造成火災和輕微損壞。這是伊朗首次攻擊美國大使館。',
+    reason: '沙烏地阿拉伯是美國在中東最重要的盟友之一，攻擊美國大使館是一種很強烈的政治訊號。',
+    damage: '大使館起火，輕微損壞，無人傷亡', confidence: 'confirmed',
+    sources: [
+      { name: 'Axios', url: 'https://www.axios.com/2026/03/03/iran-us-embassy-riyadh-saudi-arabia-drones' },
+      { name: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2026/3/3/us-embassy-in-saudi-capital-riyadh-hit-by-drones-fire-reported-ministry' }
+    ]
+  },
+  {
+    id: 'jo-1', country: '約旦', location: '穆瓦法克·薩爾提空軍基地',
+    lat: 31.8264, lng: 36.7822, date: '2026-02-28',
+    weaponType: 'missile', weaponLabel: '彈道飛彈與無人機', weaponCount: 49,
+    description: '伊朗向約旦發射了49枚飛彈和無人機，但約旦軍隊全部成功攔截。',
+    reason: '約旦的空軍基地有美軍駐紮，而且約旦允許美軍使用其領空來攻擊伊朗。',
+    damage: '全部攔截，僅有輕微物質損壞', confidence: 'confirmed',
+    sources: [
+      { name: 'France 24', url: 'https://www.france24.com/en/middle-east/20260228-what-we-know-about-us-military-bases-mideast-gulf-targeted-iran-retaliatory-strikes' },
+      { name: 'Stars and Stripes', url: 'https://www.stripes.com/theaters/middle_east/2026-03-01/bases-damaged-iran-attacks-20916010.html' }
+    ]
+  },
+  {
+    id: 'iq-1', country: '伊拉克（庫德斯坦）', location: '艾比爾（美國領事館附近）',
+    lat: 36.1901, lng: 44.0092, date: '2026-02-28',
+    weaponType: 'drone', weaponLabel: '無人機', weaponCount: 23,
+    description: '伊朗及其在伊拉克的盟友用無人機攻擊了伊拉克庫德斯坦的美國設施。',
+    reason: '艾比爾有美國領事館和軍事設施，而且庫德族反對派組織也在這裡活動，伊朗同時打擊這兩個目標。',
+    damage: '無人機在美國領事館附近被擊落', confidence: 'confirmed',
+    sources: [
+      { name: 'Kurdistan24', url: 'https://www.kurdistan24.net/en/story/896852' },
+      { name: 'FDD Long War Journal', url: 'https://www.longwarjournal.org/archives/2026/03/kurdish-iranian-opposition-groups-say-iran-targeted-them-in-northern-iraq-claim-operations-in-iran.php' }
+    ]
+  },
+  {
+    id: 'om-1', country: '阿曼', location: '杜庫姆商業港',
+    lat: 19.6700, lng: 57.7000, date: '2026-03-01',
+    weaponType: 'drone', weaponLabel: '無人機', weaponCount: 4,
+    description: '無人機攻擊了阿曼的杜庫姆港口和燃料儲存設施。伊朗否認是他們做的。',
+    reason: '杜庫姆港是重要的商業港口，攻擊它可以擾亂海上貿易路線。不過伊朗否認攻擊阿曼，因為阿曼一直是伊朗的友好鄰國。',
+    damage: '1名外籍工人受傷，燃料儲存槽被擊中', confidence: 'confirmed',
+    sources: [
+      { name: 'Argus Media', url: 'https://www.argusmedia.com/en/news-and-insights/latest-market-news/2794546-oman-reports-first-drone-attack-amid-regional-tensions' },
+      { name: 'Al Arabiya', url: 'https://english.alarabiya.net/News/gulf/2026/03/01/oman-port-targeted-by-drones-one-worker-injured-state-news-agency' }
+    ]
+  },
+  {
+    id: 'cy-1', country: '賽普勒斯', location: '阿克羅蒂里英國空軍基地',
+    lat: 34.5906, lng: 32.9878, date: '2026-03-01',
+    weaponType: 'drone', weaponLabel: '「見證者」無人機', weaponCount: 5,
+    description: '伊朗的無人機擊中了位於賽普勒斯的英國空軍基地的跑道，這是伊朗首次攻擊歐洲領土上的目標。',
+    reason: '英國參與了對伊朗的軍事行動，而阿克羅蒂里基地是英國在中東地區執行軍事任務的重要前進基地。',
+    damage: '跑道輕微受損，部分人員撤離，無人傷亡', confidence: 'confirmed',
+    sources: [
+      { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/2026_Iranian_strikes_on_Cyprus' },
+      { name: 'TIME', url: 'https://time.com/7382076/british-base-hit-iran-war-drones-united-kingdom-terror-threat/' },
+      { name: 'Euronews', url: 'https://www.euronews.com/2026/03/02/uk-says-it-is-not-at-war-after-iranian-drone-strikes-raf-akrotiri-base-in-cyprus' }
+    ]
+  },
+  {
+    id: 'hz-1', country: '荷莫茲海峽', location: '荷莫茲海峽（國際水域）',
+    lat: 26.5667, lng: 56.2500, date: '2026-03-01',
+    weaponType: 'naval', weaponLabel: '飛彈與海軍武器', weaponCount: 10,
+    description: '伊朗革命衛隊宣布封鎖荷莫茲海峽，攻擊了多艘油輪，導致全球石油運輸嚴重受阻。',
+    reason: '荷莫茲海峽是全球最重要的石油運輸通道，全世界約20%的石油都要經過這裡。封鎖它可以對全球經濟造成巨大壓力。',
+    damage: '4艘油輪受損，2名船員死亡，約150艘船被困，石油價格上漲13%', confidence: 'confirmed',
+    sources: [
+      { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/2026_Strait_of_Hormuz_crisis' },
+      { name: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2026/3/2/iran-says-will-attack-any-ship-trying-to-pass-through-strait-of-hormuz' },
+      { name: 'Marine Insight', url: 'https://www.marineinsight.com/shipping-news/irans-irgc-declares-strait-of-hormuz-closed-warns-it-will-set-ships-ablaze-if-they-attempt-transit/' }
+    ]
+  },
+  {
+    id: 'hb-1', country: '以色列（真主黨）', location: '海法以南以色列國防軍基地',
+    lat: 32.7940, lng: 34.9896, date: '2026-03-02',
+    weaponType: 'missile', weaponLabel: '精準飛彈與無人機群', weaponCount: 8,
+    description: '黎巴嫩真主黨配合伊朗的行動，從黎巴嫩向以色列北部發射了飛彈和無人機。這是真主黨自2024年11月停火以來首次攻擊以色列。',
+    reason: '真主黨是伊朗在黎巴嫩的盟友（代理人），在伊朗遭受攻擊後，真主黨也加入了報復行動。',
+    damage: '以色列攔截了部分火箭，部分落入空地；無人傷亡', confidence: 'confirmed',
+    sources: [
+      { name: 'NPR', url: 'https://www.npr.org/2026/03/02/g-s1-112140/hezbollah-strikes-israel' },
+      { name: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2026/3/2/israel-bombs-beirut-after-hezbollah-launches-rocket-attack' },
+      { name: 'Times of Israel', url: 'https://www.timesofisrael.com/liveblog-march-01-2026/' }
+    ]
+  }
+];
+
+// ============================================================
+// CONFIG
+// ============================================================
+const WEAPON_COLORS = {
+  missile: '#E53935',
+  drone: '#FB8C00',
+  cruise: '#8E24AA',
+  naval: '#00897B'
+};
+
+const WEAPON_NAMES = {
+  missile: '飛彈',
+  drone: '無人機',
+  cruise: '巡弋飛彈',
+  naval: '海軍武器'
+};
+
+const DATE_VALUES = ['2026-02-28', '2026-03-01', '2026-03-02', '2026-03-03'];
+const DATE_LABELS = ['2月28日', '3月1日', '3月2日', '3月3日'];
+
+const IRAN_CENTER = [32.4279, 53.6880];
+
+const COUNTRY_LABELS = [
+  { name: '伊朗', lat: 32.5, lng: 53.5, isIran: true },
+  { name: '以色列', lat: 31.5, lng: 34.3 },
+  { name: '阿聯酋', lat: 23.8, lng: 54.5 },
+  { name: '巴林', lat: 26.5, lng: 50.2 },
+  { name: '科威特', lat: 29.7, lng: 47.0 },
+  { name: '卡達', lat: 25.0, lng: 51.8 },
+  { name: '沙烏地阿拉伯', lat: 24.0, lng: 44.5 },
+  { name: '約旦', lat: 31.2, lng: 36.0 },
+  { name: '伊拉克', lat: 33.5, lng: 43.5 },
+  { name: '阿曼', lat: 21.5, lng: 57.0 },
+  { name: '賽普勒斯', lat: 35.2, lng: 33.2 },
+  { name: '黎巴嫩', lat: 33.9, lng: 35.5 },
+  { name: '敘利亞', lat: 35.0, lng: 38.5 },
+  { name: '土耳其', lat: 39.0, lng: 35.0 },
+  { name: '埃及', lat: 27.0, lng: 30.0 },
+  { name: '巴基斯坦', lat: 30.0, lng: 69.0 },
+  { name: '阿富汗', lat: 34.0, lng: 66.0 }
+];
+
+// ============================================================
+// SVG ICONS
+// ============================================================
+const WEAPON_SVGS = {
+  missile: `<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M20.5 3.5L18 2L15.5 3.5L14 6L10 8L6 9L3 12L5 13L7 12L9 13L8 16L9 19L12 16L13 12L15 8L18 6.5L20.5 3.5ZM5.5 18.5L3 21L6 20.5L7 18L5.5 18.5Z"/></svg>`,
+  drone: `<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2L9 5H5L2 8V10L5 9L8 11V13L5 15L2 14V16L5 19H9L12 22L15 19H19L22 16V14L19 15L16 13V11L19 9L22 10V8L19 5H15L12 2ZM12 8C13.1 8 14 8.9 14 10S13.1 12 12 12S10 11.1 10 10S10.9 8 12 8Z"/></svg>`,
+  cruise: `<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M21 3L18 4L16 6H12L10 8L6 9L3 11L5 12.5L8 12L10 14V17L11 20L12.5 18L12 15L14 13L18 11L20 7L21 3ZM7 17L5 19L3 21L6 20L8 18L7 17Z"/></svg>`,
+  naval: `<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M4 18L2 20H22L20 18C18 18 17 17 16 17H8C7 17 6 18 4 18ZM20 15L22 13L12 4L2 13L4 15H20ZM12 7L17 12H7L12 7Z"/></svg>`
+};
+
+// ============================================================
+// MAP INIT
+// ============================================================
+const map = L.map('map', {
+  center: [29.0, 48.0],
+  zoom: 5,
+  zoomControl: true,
+  attributionControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// ============================================================
+// IRAN HIGHLIGHT
+// ============================================================
+const iranBorder = L.circle(IRAN_CENTER, {
+  radius: 550000,
+  color: '#B71C1C',
+  weight: 3,
+  dashArray: '8, 6',
+  fillColor: '#FFCDD2',
+  fillOpacity: 0.12,
+  interactive: false
+}).addTo(map);
+
+// ============================================================
+// COUNTRY LABELS
+// ============================================================
+const countryLabelLayer = L.layerGroup().addTo(map);
+COUNTRY_LABELS.forEach(c => {
+  const icon = L.divIcon({
+    className: c.isIran ? 'country-label country-label-iran' : 'country-label',
+    html: c.name,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0]
+  });
+  L.marker([c.lat, c.lng], { icon: icon, interactive: false }).addTo(countryLabelLayer);
+});
+
+// ============================================================
+// ATTACK LINES (dashed from Iran to target)
+// ============================================================
+const attackLineLayer = L.layerGroup().addTo(map);
+const markerLayer = L.layerGroup().addTo(map);
+
+function getMarkerRadius(count) {
+  return Math.min(10 + 6 * Math.sqrt(count), 45);
+}
+
+// Store all line-related elements for proper time filtering
+const allLineElements = []; // { layer, date }
+
+function formatDate(dateStr) {
+  // Parse as local date to avoid timezone issues
+  const parts = dateStr.split('-');
+  const year = parseInt(parts[0]);
+  const month = parseInt(parts[1]);
+  const day = parseInt(parts[2]);
+  return `${year}年${month}月${day}日`;
+}
+
+function getPopupColor(type) {
+  return WEAPON_COLORS[type] || '#607D8B';
+}
+
+// ============================================================
+// BUILD MARKERS & LINES
+// ============================================================
+const markers = [];
+const lines = [];
+
+ATTACK_DATA.forEach(attack => {
+  const color = getPopupColor(attack.weaponType);
+  const radius = getMarkerRadius(attack.weaponCount);
+
+  // Dashed line from Iran to target
+  const lineCoords = [IRAN_CENTER, [attack.lat, attack.lng]];
+  const polyline = L.polyline(lineCoords, {
+    color: color,
+    weight: 1.5,
+    opacity: 0.35,
+    dashArray: '6, 8',
+    interactive: false
+  });
+  polyline.addTo(attackLineLayer);
+  lines.push(polyline);
+  allLineElements.push({ layer: polyline, date: attack.date });
+
+  // Arrow head at midpoint of the line
+  const arrowIcon = L.divIcon({
+    className: '',
+    html: `<div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid ${color};opacity:0.5;transform:rotate(${getAngle(IRAN_CENTER, [attack.lat, attack.lng])}deg);"></div>`,
+    iconSize: [10, 8],
+    iconAnchor: [5, 4]
+  });
+  const midLat = (IRAN_CENTER[0] + attack.lat) / 2;
+  const midLng = (IRAN_CENTER[1] + attack.lng) / 2;
+  const arrowMarker = L.marker([midLat, midLng], { icon: arrowIcon, interactive: false });
+  arrowMarker.addTo(attackLineLayer);
+  allLineElements.push({ layer: arrowMarker, date: attack.date });
+
+  // Pulsing circle marker
+  const markerHtml = `
+    <div class="attack-marker" style="width:${radius * 2}px;height:${radius * 2}px;">
+      <div class="ring" style="width:${radius * 2}px;height:${radius * 2}px;background:${color};opacity:0.3;"></div>
+      <div class="dot" style="width:${Math.max(10, radius * 0.5)}px;height:${Math.max(10, radius * 0.5)}px;background:${color};"></div>
+      <div class="icon-overlay" style="width:${Math.max(14, radius * 0.6)}px;height:${Math.max(14, radius * 0.6)}px;">
+        ${WEAPON_SVGS[attack.weaponType] || ''}
+      </div>
+    </div>`;
+
+  const icon = L.divIcon({
+    className: '',
+    html: markerHtml,
+    iconSize: [radius * 2, radius * 2],
+    iconAnchor: [radius, radius]
+  });
+
+  const marker = L.marker([attack.lat, attack.lng], { icon: icon });
+  marker._attackData = attack;
+  marker._attackDate = attack.date;
+
+  // Max weapon count for bar scaling
+  const maxWeapon = 209;
+  const barPct = Math.max(8, (attack.weaponCount / maxWeapon) * 100);
+
+  const popupContent = `
+    <div class="popup-card">
+      <div class="popup-header" style="background: linear-gradient(135deg, ${color} 0%, ${adjustColor(color, -30)} 100%);">
+        <span class="popup-confidence">${attack.confidence === 'confirmed' ? '已確認' : '未確認'}</span>
+        <div class="popup-country">${attack.country}</div>
+        <div class="popup-location">${attack.location}</div>
+        <div class="popup-date">${formatDate(attack.date)}</div>
+      </div>
+      <div class="popup-body">
+        <div class="popup-section">
+          <div class="popup-section-title">&#x1F4A5; 發生了什麼事？</div>
+          <div class="popup-section-text">${attack.description}</div>
+        </div>
+        <div class="popup-section">
+          <div class="popup-section-title">&#x2753; 為什麼這裡會被攻擊？</div>
+          <div class="popup-section-text">${attack.reason}</div>
+        </div>
+        <div class="popup-damage">&#x26A0;&#xFE0F; 損害：${attack.damage}</div>
+        <div class="weapon-bar-container">
+          <div class="weapon-bar-label">
+            <span>${attack.weaponLabel}</span>
+            <span style="font-weight:700;color:${color};">${attack.weaponCount} 枚</span>
+          </div>
+          <div class="weapon-bar-track">
+            <div class="weapon-bar-fill" style="width:${barPct}%;background:linear-gradient(90deg, ${color}, ${adjustColor(color, 20)});">${attack.weaponCount}</div>
+          </div>
+        </div>
+        <div class="popup-sources">
+          <div class="popup-sources-title">&#x1F517; 新聞來源：</div>
+          ${attack.sources.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  marker.bindPopup(popupContent, {
+    maxWidth: 360,
+    minWidth: 340,
+    className: ''
+  });
+
+  marker.addTo(markerLayer);
+  markers.push(marker);
+});
+
+function getAngle(from, to) {
+  const dy = to[0] - from[0];
+  const dx = to[1] - from[1];
+  return Math.atan2(dx, dy) * (180 / Math.PI);
+}
+
+function adjustColor(hex, amount) {
+  let r = parseInt(hex.slice(1, 3), 16);
+  let g = parseInt(hex.slice(3, 5), 16);
+  let b = parseInt(hex.slice(5, 7), 16);
+  r = Math.max(0, Math.min(255, r + amount));
+  g = Math.max(0, Math.min(255, g + amount));
+  b = Math.max(0, Math.min(255, b + amount));
+  return '#' + [r, g, b].map(c => c.toString(16).padStart(2, '0')).join('');
+}
+
+// ============================================================
+// LEGEND
+// ============================================================
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = function() {
+  const div = L.DomUtil.create('div', 'legend-control');
+  div.innerHTML = `
+    <div class="legend-title">圖例說明</div>
+    <div class="legend-item">
+      <div class="legend-circle" style="background:${WEAPON_COLORS.missile};"></div>
+      <span>飛彈攻擊</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-circle" style="background:${WEAPON_COLORS.drone};"></div>
+      <span>無人機攻擊</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-circle" style="background:${WEAPON_COLORS.cruise};"></div>
+      <span>巡弋飛彈攻擊</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-circle" style="background:${WEAPON_COLORS.naval};"></div>
+      <span>海軍攻擊</span>
+    </div>
+    <div class="legend-size-section">
+      <div class="legend-size-title">圓圈大小 = 武器數量</div>
+      <div class="legend-size-row">
+        <div class="legend-size-circle" style="width:14px;height:14px;"></div>
+        <span style="font-size:11px;color:#78909C;">少量（&lt;10）</span>
+      </div>
+      <div class="legend-size-row">
+        <div class="legend-size-circle" style="width:24px;height:24px;"></div>
+        <span style="font-size:11px;color:#78909C;">中量（10-50）</span>
+      </div>
+      <div class="legend-size-row">
+        <div class="legend-size-circle" style="width:36px;height:36px;"></div>
+        <span style="font-size:11px;color:#78909C;">大量（&gt;50）</span>
+      </div>
+    </div>
+    <div style="border-top:1px solid #E0E0E0;margin-top:8px;padding-top:8px;">
+      <div class="legend-item">
+        <div style="width:16px;height:2px;border-top:2px dashed #B71C1C;flex-shrink:0;"></div>
+        <span style="font-size:11px;color:#78909C;">伊朗國境範圍</span>
+      </div>
+      <div class="legend-item">
+        <div style="width:16px;height:0;border-top:1.5px dashed #999;flex-shrink:0;"></div>
+        <span style="font-size:11px;color:#78909C;">攻擊路線</span>
+      </div>
+    </div>
+  `;
+  L.DomEvent.disableClickPropagation(div);
+  return div;
+};
+legend.addTo(map);
+
+// ============================================================
+// EXPLANATION PANEL
+// ============================================================
+const explanationControl = L.control({ position: 'topleft' });
+explanationControl.onAdd = function() {
+  const div = L.DomUtil.create('div');
+  div.id = 'explanation-panel';
+  div.innerHTML = `
+    <div id="explanation-card">
+      <div id="explanation-header" onclick="toggleExplanation()">
+        <div id="explanation-title">&#x1F4D6; 事件背景介紹</div>
+        <span id="explanation-arrow">&#x25B2;</span>
+      </div>
+      <div id="explanation-body">
+        <div class="explain-section">
+          <div class="explain-q">&#x2753; 發生了什麼事？</div>
+          <div class="explain-a">2026年2月28日，美國和以色列聯合攻擊了伊朗的軍事設施和核設施，伊朗最高領袖在攻擊中喪生。</div>
+        </div>
+        <div class="explain-section">
+          <div class="explain-q">&#x1F4A2; 伊朗怎麼做？</div>
+          <div class="explain-a">伊朗發動了代號「真實承諾4」的大規模報復行動，用飛彈和無人機攻擊了周邊多個國家的美軍基地和設施。</div>
+        </div>
+        <div class="explain-section">
+          <div class="explain-q">&#x1F5FA; 這張地圖在講什麼？</div>
+          <div class="explain-a">這張地圖標示了伊朗在2月28日到3月3日之間攻擊的所有目標位置。</div>
+        </div>
+        <div class="explain-tip">&#x1F449; <strong>試試看：</strong>點擊地圖上的圓點，可以看到每個地點的詳細說明！也可以拉動下方的時間軸觀看攻擊順序。</div>
+      </div>
+    </div>
+  `;
+  L.DomEvent.disableClickPropagation(div);
+  L.DomEvent.disableScrollPropagation(div);
+  return div;
+};
+explanationControl.addTo(map);
+
+function toggleExplanation() {
+  const body = document.getElementById('explanation-body');
+  const arrow = document.getElementById('explanation-arrow');
+  body.classList.toggle('collapsed');
+  arrow.style.transform = body.classList.contains('collapsed') ? 'rotate(180deg)' : 'rotate(0deg)';
+  arrow.innerHTML = body.classList.contains('collapsed') ? '\u25BC' : '\u25B2';
+}
+
+// ============================================================
+// TIME SLIDER
+// ============================================================
+const slider = document.getElementById('time-slider');
+const sliderLabel = document.getElementById('time-slider-label');
+let isPlaying = false;
+let playInterval = null;
+
+slider.addEventListener('input', function() {
+  updateTimeFilter(parseInt(this.value));
+});
+
+function updateTimeFilter(val) {
+  if (val >= DATE_VALUES.length) {
+    // Show all
+    sliderLabel.textContent = '全部顯示';
+    markers.forEach(m => {
+      if (!markerLayer.hasLayer(m)) markerLayer.addLayer(m);
+    });
+    allLineElements.forEach(item => {
+      if (!attackLineLayer.hasLayer(item.layer)) attackLineLayer.addLayer(item.layer);
+    });
+  } else {
+    const selectedDate = DATE_VALUES[val];
+    sliderLabel.textContent = formatDate(selectedDate);
+    markers.forEach(m => {
+      if (m._attackDate <= selectedDate) {
+        if (!markerLayer.hasLayer(m)) markerLayer.addLayer(m);
+      } else {
+        if (markerLayer.hasLayer(m)) markerLayer.removeLayer(m);
+      }
+    });
+    allLineElements.forEach(item => {
+      if (item.date <= selectedDate) {
+        if (!attackLineLayer.hasLayer(item.layer)) attackLineLayer.addLayer(item.layer);
+      } else {
+        if (attackLineLayer.hasLayer(item.layer)) attackLineLayer.removeLayer(item.layer);
+      }
+    });
+  }
+}
+
+function togglePlay() {
+  const btn = document.getElementById('play-btn');
+  if (isPlaying) {
+    clearInterval(playInterval);
+    isPlaying = false;
+    btn.innerHTML = '&#9654;';
+    btn.classList.remove('playing');
+  } else {
+    isPlaying = true;
+    btn.innerHTML = '&#9646;&#9646;';
+    btn.classList.add('playing');
+    let current = 0;
+    slider.value = current;
+    updateTimeFilter(current);
+    playInterval = setInterval(() => {
+      current++;
+      if (current > DATE_VALUES.length) {
+        clearInterval(playInterval);
+        isPlaying = false;
+        btn.innerHTML = '&#9654;';
+        btn.classList.remove('playing');
+        slider.value = DATE_VALUES.length;
+        updateTimeFilter(DATE_VALUES.length);
+        return;
+      }
+      slider.value = current;
+      updateTimeFilter(current);
+    }, 2000);
+  }
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function updateStats() {
+  const countries = new Set(ATTACK_DATA.map(a => a.country));
+  document.getElementById('stat-countries').textContent = countries.size;
+
+  let totalMissiles = 0, totalDrones = 0, totalCruise = 0, totalNaval = 0;
+  ATTACK_DATA.forEach(a => {
+    if (a.weaponType === 'missile') totalMissiles += a.weaponCount;
+    else if (a.weaponType === 'drone') totalDrones += a.weaponCount;
+    else if (a.weaponType === 'cruise') totalCruise += a.weaponCount;
+    else if (a.weaponType === 'naval') totalNaval += a.weaponCount;
+  });
+  document.getElementById('stat-missiles').textContent = totalMissiles;
+  document.getElementById('stat-drones').textContent = totalDrones;
+  document.getElementById('stat-cruise').textContent = totalCruise;
+  document.getElementById('stat-naval').textContent = totalNaval;
+
+  // Parse casualties from Chinese text
+  let totalDead = 0, totalInjured = 0;
+  ATTACK_DATA.forEach(a => {
+    const dmg = a.damage;
+    // Match patterns like: 1人死亡, 3人死亡, 6名美軍陣亡, 2名船員死亡
+    const deadPatterns = dmg.match(/(\d+)\s*[人名][^\d]*(?:死亡|陣亡)/g);
+    if (deadPatterns) {
+      deadPatterns.forEach(m => {
+        const n = m.match(/(\d+)/);
+        if (n) totalDead += parseInt(n[1]);
+      });
+    }
+    // Match patterns like: 27人受傷, 58人受傷, 5人重傷, 16人受傷
+    const injuredPatterns = dmg.match(/(\d+)\s*[人名][^\d]*(?:受傷|重傷)/g);
+    if (injuredPatterns) {
+      injuredPatterns.forEach(m => {
+        const n = m.match(/(\d+)/);
+        if (n) totalInjured += parseInt(n[1]);
+      });
+    }
+  });
+  document.getElementById('stat-casualties').textContent = `${totalDead}死 / ${totalInjured}傷`;
+}
+updateStats();
+
+// ============================================================
+// MODAL
+// ============================================================
+function openSourceModal() {
+  document.getElementById('source-modal').classList.add('active');
+}
+function closeSourceModal() {
+  document.getElementById('source-modal').classList.remove('active');
+}
+document.getElementById('source-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeSourceModal();
+});
+
+// ============================================================
+// INIT
+// ============================================================
+// Default: show all
+slider.value = DATE_VALUES.length;
+updateTimeFilter(DATE_VALUES.length);
+
+</script>
+</body>
+</html>
